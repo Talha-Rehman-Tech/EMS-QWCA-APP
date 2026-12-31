@@ -1,0 +1,272 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// Roles stored as strings for clean portability and beginner readability.
+// Allowed values: "SUPER_ADMIN" | "ADMIN" | "EMPLOYEE"
+
+model User {
+  id           String   @id @default(cuid())
+  employeeCode String   @unique
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("EMPLOYEE") // SUPER_ADMIN | ADMIN | EMPLOYEE
+  department   String   @default("General")
+  jobTitle     String   @default("Staff")
+  joinedDate   String   @default("2026-01-01") // YYYY-MM-DD
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions            Session[]
+  attendanceLogs      AttendanceLog[]
+  leaveRequests       LeaveRequest[]      @relation("LeaveEmployee")
+  reviewedLeaves      LeaveRequest[]      @relation("LeaveReviewer")
+  salaryStructure     SalaryStructure?
+  payrollItems        PayrollItem[]
+  reviewsReceived     PerformanceReview[] @relation("ReviewEmployee")
+  reviewsGiven        PerformanceReview[] @relation("ReviewReviewer")
+  auditLogs           AuditLog[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model CompanySettings {
+  id                     String   @id @default("default")
+  companyName            String   @default("QWCA Office")
+  officeAddress          String   @default("")
+  timezone               String   @default("Asia/Karachi")
+  currency               String   @default("PKR")
+  shiftStartTime         String   @default("09:30") // HH:MM in local timezone
+  shiftEndTime           String   @default("17:30") // HH:MM in local timezone
+  weekendDays            String   @default("0") // Comma-separated day indices: 0=Sun..6=Sat
+  gracePeriodMinutes     Int      @default(30)
+  overtimeThresholdMins  Int      @default(15)
+  verificationMode       String   @default("WIFI_OR_GPS") // WIFI_OR_GPS | WIFI_AND_GPS | WIFI_ONLY | GPS_ONLY
+  officeIps              String   @default("127.0.0.1, ::1") // Comma or newline separated IPs or IPv4 CIDRs
+  officeLat              Float    @default(24.8607)
+  officeLng              Float    @default(67.0011)
+  officeRadiusMeters     Int      @default(150)
+  maxGpsAccuracyMeters   Int      @default(100)
+  // Super Admin localhost testing helpers (OFF by default; flagged when active)
+  testModeEnabled        Boolean  @default(false)
+  testSimulatedIp        String?
+  testSimulatedLat       Float?
+  testSimulatedLng       Float?
+  testSimulatedAccuracyM Float?
+  updatedAt              DateTime @updatedAt
+}
+
+model AttendanceLog {
+  id                 String    @id @default(cuid())
+  userId             String
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workDate           String    // YYYY-MM-DD in company local timezone
+  checkInUtc         DateTime?
+  checkOutUtc        DateTime?
+  // ON_TIME | LATE | INCOMPLETE | ON_LEAVE | ABSENT
+  status             String    @default("ON_TIME")
+  lateMinutes        Int       @default(0)
+  overtimeMinutes    Int       @default(0)
+  workedMinutes      Int       @default(0)
+  checkInIp          String?
+  checkInLat         Float?
+  checkInLng         Float?
+  checkInAccuracyM   Float?
+  checkInDistanceM   Float?
+  checkInVerifiedBy  String?   // WIFI | GPS | WIFI_AND_GPS | MANUAL | LEAVE
+  checkOutIp         String?
+  checkOutLat        Float?
+  checkOutLng        Float?
+  checkOutAccuracyM  Float?
+  checkOutDistanceM  Float?
+  checkOutVerifiedBy String?   // WIFI | GPS | WIFI_AND_GPS | MANUAL
+  wasSimulated       Boolean   @default(false)
+  isManuallyEdited   Boolean   @default(false)
+  notes              String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@unique([userId, workDate])
+  @@index([workDate])
+  @@index([status])
+}
+
+model LeaveRequest {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation("LeaveEmployee", fields: [userId], references: [id], onDelete: Cascade)
+  leaveType    String    // ANNUAL | SICK | CASUAL | UNPAID
+  startDate    String    // YYYY-MM-DD
+  endDate      String    // YYYY-MM-DD
+  totalDays    Int       // Working days excluding configured weekendDays
+  reason       String
+  status       String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  adminNote    String?
+  reviewedById String?
+  reviewedBy   User?     @relation("LeaveReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([startDate, endDate])
+}
+
+model SalaryStructure {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  baseSalary         Float
+  allowances         Float    @default(0)
+  overtimeHourlyRate Float    @default(0)
+  effectiveFrom      String   @default("2026-01-01")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model PayrollRun {
+  id            String        @id @default(cuid())
+  year          Int
+  month         Int           // 1..12
+  status        String        @default("DRAFT") // DRAFT | FINALIZED | PAID
+  notes         String?
+  finalizedAt   DateTime?
+  finalizedById String?
+  paidAt        DateTime?
+  paidById      String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  items         PayrollItem[]
+
+  @@unique([year, month])
+}
+
+model PayrollItem {
+  id                         String     @id @default(cuid())
+  payrollRunId               String
+  payrollRun                 PayrollRun @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
+  userId                     String
+  user                       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Snapshot fields frozen when run is FINALIZED
+  employeeNameSnapshot       String
+  employeeCodeSnapshot       String
+  departmentSnapshot         String
+  jobTitleSnapshot           String
+  currencySnapshot           String     @default("PKR")
+  baseSalarySnapshot         Float
+  allowancesSnapshot         Float
+  overtimeHourlyRateSnapshot Float
+
+  workingDaysInMonth         Int
+  presentDays                Int
+  lateDays                   Int
+  incompleteDays             Int
+  paidLeaveDays              Int
+  unpaidLeaveDays            Int
+  absentDays                 Int
+  overtimeMinutes            Int
+
+  dailyRate                  Float
+  overtimePay                Float
+  unpaidLeaveDeduction       Float
+  absenceDeduction           Float
+  bonus                      Float      @default(0)
+  bonusNote                  String?
+  deduction                  Float      @default(0)
+  deductionNote              String?
+  grossPay                   Float
+  netPay                     Float
+
+  isPaid                     Boolean    @default(false)
+  paidAt                     DateTime?
+  createdAt                  DateTime   @default(now())
+  updatedAt                  DateTime   @updatedAt
+
+  @@unique([payrollRunId, userId])
+  @@index([userId])
+}
+
+model PerformanceReview {
+  id                 String    @id @default(cuid())
+  employeeId         String
+  employee           User      @relation("ReviewEmployee", fields: [employeeId], references: [id], onDelete: Cascade)
+  reviewerId         String
+  reviewer           User      @relation("ReviewReviewer", fields: [reviewerId], references: [id], onDelete: Cascade)
+  periodLabel        String    // e.g. "Q4 2026"
+  periodStart        String    // YYYY-MM-DD
+  periodEnd          String    // YYYY-MM-DD
+  overallRating      Int       // 1..5
+  criteriaScoresJson String    // JSON object of criterion -> 1..5 score
+  comments           String
+  nextPeriodGoals    String
+
+  // Attendance summary snapshot captured for the review period
+  onTimeRate         Float     @default(0)
+  presentDays        Int       @default(0)
+  lateDays           Int       @default(0)
+  absentDays         Int       @default(0)
+  incompleteDays     Int       @default(0)
+  overtimeHours      Float     @default(0)
+
+  status             String    @default("DRAFT") // DRAFT | SHARED
+  sharedAt           DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([employeeId])
+  @@index([status])
+}
+
+model SimulatedEmail {
+  id                String   @id @default(cuid())
+  toEmail           String
+  toName            String
+  subject           String
+  body              String
+  category          String   @default("GENERAL") // LEAVE_SUBMITTED | LEAVE_APPROVED | LEAVE_REJECTED | PAYROLL_FINALIZED | REVIEW_SHARED | GENERAL
+  relatedEntityType String?
+  relatedEntityId   String?
+  createdAt         DateTime @default(now())
+
+  @@index([category])
+  @@index([createdAt])
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  actorId      String?
+  actor        User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorName    String
+  actorRole    String
+  action       String
+  entityType   String
+  entityId     String?
+  oldValueJson String?
+  newValueJson String?
+  reason       String?
+  ipAddress    String?
+  createdAt    DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
