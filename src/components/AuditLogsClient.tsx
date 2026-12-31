@@ -33,7 +33,7 @@ export function AuditLogsClient({ logs }: { logs: AuditRow[] }) {
         <Select
           value={actionFilter}
           onChange={(e) => setActionFilter(e.target.value)}
-          className="w-72"
+          className="w-full sm:w-72"
         >
           <option value="ALL">All Actions ({logs.length})</option>
           {actions.map((a) => (

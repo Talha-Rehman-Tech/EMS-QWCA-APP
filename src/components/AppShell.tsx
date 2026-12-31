@@ -100,7 +100,12 @@ export function AppShell({
     navItems.push({
       label: "Settings",
       href: "/admin/settings",
-      matchPrefixes: ["/admin/settings", "/admin/users", "/admin/audit-logs"],
+      matchPrefixes: [
+        "/admin/settings",
+        "/admin/users",
+        "/admin/storage",
+        "/admin/audit-logs",
+      ],
       icon: Settings,
     });
   }
@@ -231,7 +236,7 @@ export function AppShell({
       ) : null}
 
       <div className="flex min-h-screen flex-col lg:pl-56 print:pl-0">
-        <header className="no-print sticky top-0 z-20 flex h-14 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur lg:hidden">
+        <header className="no-print sticky top-0 z-20 flex h-14 items-center justify-between border-b border-slate-200 bg-white/95 px-3 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
@@ -264,10 +269,46 @@ export function AppShell({
           </div>
         ) : null}
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 lg:px-8 print:max-w-none print:p-0">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:py-6 print:max-w-none print:p-0">
           {children}
         </main>
       </div>
+
+      {/* Native-style mobile bottom tab bar (PWA thumb navigation) */}
+      <nav
+        aria-label="Mobile navigation"
+        className="no-print fixed inset-x-0 bottom-0 z-20 flex items-center justify-around border-t border-slate-200 bg-white/95 px-1 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur lg:hidden"
+      >
+        {navItems.slice(0, 5).map((item) => {
+          const active = isActive(item);
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.label}
+              href={item.href}
+              className={cn(
+                "relative flex flex-1 flex-col items-center gap-0.5 rounded-lg py-1 text-[10px] font-medium transition-colors",
+                active ? "text-slate-900" : "text-slate-500"
+              )}
+            >
+              <span className="relative">
+                <Icon
+                  className={cn(
+                    "h-5 w-5",
+                    active ? "text-slate-900" : "text-slate-400"
+                  )}
+                />
+                {item.badge ? (
+                  <span className="absolute -right-2 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-white">
+                    {item.badge}
+                  </span>
+                ) : null}
+              </span>
+              <span className="truncate">{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
     </div>
   );
 }

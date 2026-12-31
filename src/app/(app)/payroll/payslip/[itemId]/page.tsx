@@ -50,7 +50,7 @@ export default async function PayslipDetailPage({
       </div>
 
       {/* A4 Printable Payslip Sheet */}
-      <article className="payslip-sheet mx-auto max-w-3xl rounded-xl border border-slate-200 bg-white p-8 shadow-xs">
+      <article className="payslip-sheet mx-auto max-w-3xl rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-8">
         <header className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-slate-900 pb-5">
           <div>
             <div className="flex items-center gap-3">
@@ -245,12 +245,12 @@ export default async function PayslipDetailPage({
                 : ""}
             </p>
           </div>
-          <p className="text-3xl font-bold tabular-nums">
+          <p className="text-2xl font-bold tabular-nums sm:text-3xl">
             {formatCurrency(item.netPay, item.currencySnapshot)}
           </p>
         </section>
 
-        <footer className="mt-10 grid grid-cols-2 gap-8 pt-6 text-xs text-slate-500">
+        <footer className="mt-10 grid grid-cols-1 gap-6 pt-6 text-xs text-slate-500 sm:grid-cols-2 sm:gap-8 print:grid-cols-2">
           <div className="border-t border-slate-300 pt-2">
             Authorized Signatory ({settings.companyName})
           </div>

@@ -148,7 +148,7 @@ export function AdminAttendanceClient({
                   router.push(`/admin/attendance?date=${e.target.value}`);
                 }
               }}
-              className="w-44"
+              className="w-full sm:w-44"
             />
           </div>
           <Button
@@ -283,7 +283,7 @@ export function AdminAttendanceClient({
               {editEmployeeName} · {editDate}
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor="editUserId">Employee</Label>
                 <Select
@@ -328,7 +328,7 @@ export function AdminAttendanceClient({
           </div>
 
           {overrideStatus === "AUTO" ? (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor="checkInTime">Check-In (HH:MM)</Label>
                 <Input

@@ -178,8 +178,8 @@ export function SettingsClient({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="inline-flex w-full overflow-x-auto rounded-lg border border-slate-200 bg-white p-1 sm:w-auto">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -189,13 +189,13 @@ export function SettingsClient({
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                  "inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer sm:flex-none",
                   active
                     ? "bg-slate-900 text-white"
                     : "text-slate-600 hover:text-slate-900"
                 )}
               >
-                <Icon className="h-3.5 w-3.5" />
+                <Icon className="h-3.5 w-3.5 shrink-0" />
                 {tab.label}
                 {tab.id === "test" && form.testModeEnabled ? (
                   <span className="ml-0.5 h-1.5 w-1.5 rounded-full bg-amber-400" />
@@ -205,7 +205,11 @@ export function SettingsClient({
           })}
         </div>
 
-        <Button onClick={() => saveSettings()} disabled={saving}>
+        <Button
+          onClick={() => saveSettings()}
+          disabled={saving}
+          className="w-full sm:w-auto"
+        >
           <Save className="h-4 w-4" />
           {saving ? "Saving..." : "Save Changes"}
         </Button>
@@ -261,7 +265,7 @@ export function SettingsClient({
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-4 border-t border-slate-100 pt-4">
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 border-t border-slate-100 pt-4">
               <div>
                 <Label htmlFor="shiftStart">Shift Start</Label>
                 <Input
@@ -375,7 +379,7 @@ export function SettingsClient({
               />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-4 border-t border-slate-100 pt-4">
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 border-t border-slate-100 pt-4">
               <div>
                 <Label htmlFor="officeLat">Office Lat</Label>
                 <Input
@@ -541,7 +545,7 @@ export function SettingsClient({
               </Button>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <div>
                 <Label htmlFor="simIp">Simulated IP</Label>
                 <Input

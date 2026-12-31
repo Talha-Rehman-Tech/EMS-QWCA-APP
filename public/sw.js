@@ -1,8 +1,9 @@
-// Minimal, safe service worker for QWCA EMS (zero external dependencies).
-// - Never caches /api/* requests so auth, attendance, and payroll stay authoritative.
-// - Serves /offline when a page navigation fails without network connectivity.
+// Minimal, fast, and safe service worker for QWCA EMS (zero dependencies).
+// - Never caches /api/* requests or HTML pages so auth/attendance/payroll stay authoritative.
+// - Caches immutable hashed /_next/static/* assets & brand icons for snappy mobile PWA loads.
+// - Serves /offline when a page navigation fails without connectivity.
 
-const CACHE_NAME = "qwca-ems-static-v1";
+const CACHE_NAME = "qwca-ems-static-v2";
 const PRECACHE_URLS = [
   "/offline",
   "/logo.png",
@@ -53,8 +54,9 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static brand icons/logo: cache-first
+  // Immutable Next.js build chunks & brand icons: cache-first for fast PWA loads
   if (
+    url.pathname.startsWith("/_next/static/") ||
     url.pathname === "/logo.png" ||
     url.pathname.startsWith("/icon-")
   ) {
@@ -63,8 +65,10 @@ self.addEventListener("fetch", (event) => {
         (cached) =>
           cached ||
           fetch(request).then((res) => {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            if (res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            }
             return res;
           })
       )

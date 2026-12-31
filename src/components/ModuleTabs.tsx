@@ -1,5 +1,5 @@
-import { prisma } from "@/lib/prisma";
 import { isAdminOrAbove, type AuthUser } from "@/lib/auth";
+import { getPendingLeavesCount } from "@/lib/settings";
 import { SectionTabs, type SectionTab } from "@/components/ui/SectionTabs";
 
 export type AppModule =
@@ -27,9 +27,7 @@ export async function ModuleTabs({
       { label: "Team Review", href: "/admin/attendance" },
     ];
   } else if (module === "leaves" && isAdmin) {
-    const pendingCount = await prisma.leaveRequest.count({
-      where: { status: "PENDING" },
-    });
+    const pendingCount = await getPendingLeavesCount();
     tabs = [
       { label: "My Leaves", href: "/leave" },
       { label: "Approvals", href: "/admin/leaves", badge: pendingCount },
@@ -49,6 +47,7 @@ export async function ModuleTabs({
     tabs = [
       { label: "Company & Test Mode", href: "/admin/settings" },
       { label: "Users & Roles", href: "/admin/users" },
+      { label: "Storage", href: "/admin/storage" },
       { label: "Audit Logs", href: "/admin/audit-logs" },
     ];
   }

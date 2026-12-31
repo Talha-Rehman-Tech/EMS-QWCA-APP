@@ -44,18 +44,30 @@ export function normalizeIp(raw: string | null | undefined): string {
   return ip;
 }
 
-/** Extract client IP strictly on the server from request headers. */
+/**
+ * Extract client IP strictly on the server from request headers.
+ * On Vercel, prefers the platform-set `x-vercel-forwarded-for` header so
+ * clients cannot spoof `x-forwarded-for`.
+ */
 export function extractClientIpFromHeaders(headers: Headers): string {
-  const forwardedFor = headers.get("x-forwarded-for");
-  if (forwardedFor) {
-    const first = forwardedFor.split(",")[0];
-    if (first?.trim()) return normalizeIp(first);
+  if (process.env.VERCEL === "1") {
+    const vercelIp = headers.get("x-vercel-forwarded-for");
+    if (vercelIp) {
+      const first = vercelIp.split(",")[0];
+      if (first?.trim()) return normalizeIp(first);
+    }
   }
   const realIp = headers.get("x-real-ip");
   if (realIp?.trim()) return normalizeIp(realIp);
 
   const cfIp = headers.get("cf-connecting-ip");
   if (cfIp?.trim()) return normalizeIp(cfIp);
+
+  const forwardedFor = headers.get("x-forwarded-for");
+  if (forwardedFor) {
+    const first = forwardedFor.split(",")[0];
+    if (first?.trim()) return normalizeIp(first);
+  }
 
   // In Node local `next dev` without a reverse proxy, requests come from loopback
   return "127.0.0.1";

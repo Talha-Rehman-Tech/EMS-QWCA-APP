@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Printer,
   Edit3,
+  Trash2,
 } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -156,6 +157,28 @@ export function AdminPayrollClient({
     }
   }
 
+  async function handleDeleteDraft(run: PayrollRunDTO) {
+    setBusy(true);
+    setBanner(null);
+    try {
+      const res = await fetch(`/api/payroll/runs/${run.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setBanner({ type: "error", text: data.error || "Could not delete draft." });
+        return;
+      }
+      setBanner({
+        type: "success",
+        text: `Deleted draft payroll for ${formatMonthName(run.year, run.month)}.`,
+      });
+      await refreshRuns();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleMarkPaid(run: PayrollRunDTO) {
     setBusy(true);
     setBanner(null);
@@ -185,7 +208,7 @@ export function AdminPayrollClient({
           aria-label="Month"
           value={genMonth}
           onChange={(e) => setGenMonth(Number(e.target.value))}
-          className="w-36"
+          className="min-w-[130px] flex-1 sm:w-36 sm:flex-none"
         >
           {Array.from({ length: 12 }).map((_, i) => (
             <option key={i + 1} value={i + 1}>
@@ -200,9 +223,9 @@ export function AdminPayrollClient({
           max={2100}
           value={genYear}
           onChange={(e) => setGenYear(Number(e.target.value))}
-          className="w-24"
+          className="w-24 shrink-0"
         />
-        <Button onClick={handleGenerateDraft} disabled={busy}>
+        <Button onClick={handleGenerateDraft} disabled={busy} className="w-full sm:w-auto">
           <Calculator className="h-4 w-4" />
           {busy ? "Calculating..." : "Generate / Refresh Draft"}
         </Button>
@@ -251,15 +274,27 @@ export function AdminPayrollClient({
 
                 <div className="flex flex-wrap gap-2">
                   {isDraft ? (
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => handleFinalize(run)}
-                    >
-                      <Lock className="h-3.5 w-3.5" />
-                      Finalize Snapshot
-                    </Button>
+                    <>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => handleFinalize(run)}
+                      >
+                        <Lock className="h-3.5 w-3.5" />
+                        Finalize Snapshot
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => handleDeleteDraft(run)}
+                        title="Delete draft run"
+                        aria-label="Delete draft run"
+                      >
+                        <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                      </Button>
+                    </>
                   ) : null}
                   {run.status === "FINALIZED" ? (
                     <Button
@@ -385,7 +420,7 @@ export function AdminPayrollClient({
         }
       >
         <form onSubmit={handleSaveAdjustment} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="bonus">Bonus</Label>
               <Input
@@ -408,7 +443,7 @@ export function AdminPayrollClient({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="deduction">Deduction</Label>
               <Input

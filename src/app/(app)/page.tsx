@@ -129,7 +129,7 @@ export default async function DashboardPage({
 
       <CheckInOutCard initialStatus={serializedInitialStatus} />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard
           label="On-Time"
           value={`${mySummary.onTimeRate}%`}
@@ -169,7 +169,40 @@ export default async function DashboardPage({
               Manage <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </CardHeader>
-          <div className="overflow-x-auto">
+          {/* Mobile cards */}
+          <div className="divide-y divide-slate-100 md:hidden">
+            {teamUsers.map((emp) => {
+              const l = emp.attendanceLogs[0];
+              return (
+                <div key={emp.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-slate-900">{emp.name}</p>
+                    <p className="text-xs text-slate-500 tabular-nums">
+                      In {formatLocalTime(l?.checkInUtc, settings.timezone)} · Out{" "}
+                      {formatLocalTime(l?.checkOutUtc, settings.timezone)}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {l ? (
+                      <>
+                        <StatusBadge status={l.status} />
+                        {l.wasSimulated ? (
+                          <Badge tone="amber" className="gap-0.5">
+                            <FlaskConical className="h-3 w-3" /> Sim
+                          </Badge>
+                        ) : null}
+                      </>
+                    ) : (
+                      <Badge tone="slate">Not in</Badge>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop table */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-100 bg-slate-50/70 text-xs font-medium text-slate-500">
                 <tr>

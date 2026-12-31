@@ -52,14 +52,24 @@ export async function POST(
   const { decision, adminNote } = parsed.data;
   const label = LEAVE_TYPE_LABELS[leave.leaveType as LeaveType] ?? leave.leaveType;
 
-  const updated = await prisma.leaveRequest.update({
-    where: { id: leave.id },
+  // Atomic claim prevents duplicate approval/rejection emails on double click
+  const claimed = await prisma.leaveRequest.updateMany({
+    where: { id: leave.id, status: "PENDING" },
     data: {
       status: decision,
       adminNote: adminNote?.trim() || null,
       reviewedById: actor.id,
       reviewedAt: new Date(),
     },
+  });
+  if (claimed.count === 0) {
+    return NextResponse.json(
+      { error: "This leave request has already been reviewed." },
+      { status: 409 }
+    );
+  }
+  const updated = await prisma.leaveRequest.findUniqueOrThrow({
+    where: { id: leave.id },
   });
 
   // Reflect approved leaves on the attendance board (skip days that already have punches)

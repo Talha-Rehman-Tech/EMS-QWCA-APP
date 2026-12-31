@@ -49,17 +49,23 @@ export function StatCard({
     slate: "bg-slate-100 text-slate-600",
   };
   return (
-    <Card className="p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-3">
+    <Card className="p-3.5 sm:p-5">
+      <div className="flex items-start justify-between gap-2 sm:gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-slate-500">{label}</p>
-          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">
+          <p className="truncate text-[11px] font-medium text-slate-500 sm:text-xs">
+            {label}
+          </p>
+          <p className="mt-1 text-xl font-semibold tracking-tight text-slate-900 tabular-nums sm:mt-1.5 sm:text-2xl">
             {value}
           </p>
-          {hint ? <p className="mt-1 text-xs text-slate-500">{hint}</p> : null}
+          {hint ? (
+            <p className="mt-0.5 text-[11px] text-slate-500 sm:mt-1 sm:text-xs">
+              {hint}
+            </p>
+          ) : null}
         </div>
         {icon ? (
-          <div className={cn("rounded-lg p-2.5 shrink-0", iconTone[tone])}>
+          <div className={cn("rounded-lg p-2 shrink-0 sm:p-2.5", iconTone[tone])}>
             {icon}
           </div>
         ) : null}

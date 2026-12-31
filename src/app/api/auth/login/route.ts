@@ -4,6 +4,12 @@ import { prisma } from "@/lib/prisma";
 import { createSession, verifyPassword } from "@/lib/auth";
 import { writeAuditLog } from "@/lib/audit";
 import { extractClientIpFromHeaders } from "@/lib/verification";
+import { checkRateLimit, resetRateLimit } from "@/lib/rate-limit";
+
+// Precomputed bcrypt hash (cost 10) for dummy comparison so unknown emails
+// take the same verification time as valid accounts (prevents timing enumeration).
+const DUMMY_PASSWORD_HASH =
+  "$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Please enter a valid email address."),
@@ -22,9 +28,26 @@ export async function POST(request: Request) {
     }
 
     const email = parsed.data.email.toLowerCase();
-    const user = await prisma.user.findUnique({ where: { email } });
+    const clientIp = extractClientIpFromHeaders(request.headers);
+    const rateKey = `login:${clientIp}:${email}`;
+    const limit = checkRateLimit({
+      key: rateKey,
+      limit: 10,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: "Too many login attempts. Please wait a few minutes and try again." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(limit.retryAfterSec) },
+        }
+      );
+    }
 
+    const user = await prisma.user.findUnique({ where: { email } });
     if (!user || !user.isActive) {
+      await verifyPassword(parsed.data.password, DUMMY_PASSWORD_HASH);
       return NextResponse.json(
         { error: "Invalid email or password." },
         { status: 401 }
@@ -39,6 +62,7 @@ export async function POST(request: Request) {
       );
     }
 
+    resetRateLimit(rateKey);
     await createSession(user.id);
 
     await writeAuditLog({
@@ -57,7 +81,7 @@ export async function POST(request: Request) {
       entityType: "User",
       entityId: user.id,
       reason: "Signed in via local auth.",
-      ipAddress: extractClientIpFromHeaders(request.headers),
+      ipAddress: clientIp,
     });
 
     return NextResponse.json({

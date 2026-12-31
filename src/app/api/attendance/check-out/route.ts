@@ -84,8 +84,9 @@ export async function POST(request: Request) {
     todayLocalDate: workDate,
   });
 
-  const updated = await prisma.attendanceLog.update({
-    where: { id: existing.id },
+  // Atomic update prevents double-tap race conditions on slow mobile networks
+  const claimed = await prisma.attendanceLog.updateMany({
+    where: { id: existing.id, checkOutUtc: null },
     data: {
       checkOutUtc: nowUtc,
       status: metrics.status,
@@ -100,6 +101,15 @@ export async function POST(request: Request) {
       checkOutVerifiedBy: verification.verifiedBy,
       wasSimulated: existing.wasSimulated || verification.wasSimulated,
     },
+  });
+  if (claimed.count === 0) {
+    return NextResponse.json(
+      { error: "You have already checked out today." },
+      { status: 409 }
+    );
+  }
+  const updated = await prisma.attendanceLog.findUniqueOrThrow({
+    where: { id: existing.id },
   });
 
   await writeAuditLog({

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { UserPlus } from "lucide-react";
+import { UserPlus, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge, StatusBadge } from "@/components/ui/Badge";
@@ -36,6 +36,9 @@ export function AdminUsersClient({
   const [banner, setBanner] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  const [deleteTarget, setDeleteTarget] = useState<ManagedUser | null>(null);
+  const [confirmEmail, setConfirmEmail] = useState("");
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState({
     employeeCode: `EMP-00${initialUsers.length + 1}`,
@@ -73,6 +76,38 @@ export function AdminUsersClient({
           data.user.isActive ? "Active" : "Inactive"
         }). Logged to Audit Logs.`,
       });
+      router.refresh();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleConfirmDelete(e: React.FormEvent) {
+    e.preventDefault();
+    if (!deleteTarget) return;
+    if (confirmEmail.trim().toLowerCase() !== deleteTarget.email.toLowerCase()) {
+      setDeleteError("Email does not match.");
+      return;
+    }
+    setDeleteError(null);
+    setBusyId(deleteTarget.id);
+    setBanner(null);
+    try {
+      const res = await fetch(`/api/admin/users/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setDeleteError(data.error || "Could not delete user.");
+        return;
+      }
+      setUsers((prev) => prev.filter((u) => u.id !== deleteTarget.id));
+      setBanner({
+        type: "success",
+        text: `Permanently removed ${deleteTarget.name} and their linked records.`,
+      });
+      setDeleteTarget(null);
+      setConfirmEmail("");
       router.refresh();
     } finally {
       setBusyId(null);
@@ -200,18 +235,34 @@ export function AdminUsersClient({
                         {u.isActive ? "Active" : "Inactive"}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
                       {isSelf ? (
                         <span className="text-xs text-slate-400">Protected</span>
                       ) : (
-                        <Button
-                          size="sm"
-                          variant={u.isActive ? "secondary" : "success"}
-                          disabled={busyId === u.id}
-                          onClick={() => updateUser(u.id, { isActive: !u.isActive })}
-                        >
-                          {u.isActive ? "Deactivate" : "Reactivate"}
-                        </Button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <Button
+                            size="sm"
+                            variant={u.isActive ? "secondary" : "success"}
+                            disabled={busyId === u.id}
+                            onClick={() => updateUser(u.id, { isActive: !u.isActive })}
+                          >
+                            {u.isActive ? "Deactivate" : "Reactivate"}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={busyId === u.id}
+                            onClick={() => {
+                              setDeleteTarget(u);
+                              setConfirmEmail("");
+                              setDeleteError(null);
+                            }}
+                            aria-label={`Delete ${u.name}`}
+                            title="Permanently delete user"
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                          </Button>
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -234,7 +285,7 @@ export function AdminUsersClient({
               {formError}
             </div>
           ) : null}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="code">Employee Code</Label>
               <Input
@@ -291,7 +342,7 @@ export function AdminUsersClient({
               required
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="dept">Department</Label>
               <Input
@@ -317,6 +368,51 @@ export function AdminUsersClient({
             </Button>
             <Button type="submit" disabled={busyId === "create"}>
               {busyId === "create" ? "Creating..." : "Create Account"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title="Permanently Delete User"
+        description={
+          deleteTarget
+            ? `Deletes ${deleteTarget.name} plus their attendance, leaves, salary, payroll items, and reviews to free DB space. Audit logs remain intact.`
+            : undefined
+        }
+      >
+        <form onSubmit={handleConfirmDelete} className="space-y-4">
+          {deleteError ? (
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+              {deleteError}
+            </div>
+          ) : null}
+          <div>
+            <Label htmlFor="confirmDeleteEmail">
+              Type <span className="font-mono text-slate-900">{deleteTarget?.email}</span> to confirm
+            </Label>
+            <Input
+              id="confirmDeleteEmail"
+              type="email"
+              value={confirmEmail}
+              onChange={(e) => setConfirmEmail(e.target.value)}
+              placeholder={deleteTarget?.email}
+              required
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setDeleteTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="danger"
+              disabled={busyId === deleteTarget?.id}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              {busyId === deleteTarget?.id ? "Deleting..." : "Delete Permanently"}
             </Button>
           </div>
         </form>

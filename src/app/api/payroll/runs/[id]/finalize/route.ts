@@ -41,13 +41,23 @@ export async function POST(
     );
   }
 
-  const finalized = await prisma.payrollRun.update({
-    where: { id: run.id },
+  // Atomic transition prevents duplicate finalization emails on double click
+  const claimed = await prisma.payrollRun.updateMany({
+    where: { id: run.id, status: "DRAFT" },
     data: {
       status: "FINALIZED",
       finalizedAt: new Date(),
       finalizedById: actor.id,
     },
+  });
+  if (claimed.count === 0) {
+    return NextResponse.json(
+      { error: "Payroll run has already been finalized." },
+      { status: 409 }
+    );
+  }
+  const finalized = await prisma.payrollRun.findUniqueOrThrow({
+    where: { id: run.id },
     include: { items: { orderBy: { employeeCodeSnapshot: "asc" } } },
   });
 

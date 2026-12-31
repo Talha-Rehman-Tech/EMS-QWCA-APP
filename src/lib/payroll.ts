@@ -53,7 +53,7 @@ export async function generateOrRefreshDraftPayroll(params: {
   settings: CompanySettings;
 }): Promise<PayrollRun & { items: PayrollItem[] }> {
   const { year, month, settings } = params;
-  await syncIncompleteAttendanceLogs(settings);
+  await syncIncompleteAttendanceLogs(settings, true);
 
   const existingRun = await prisma.payrollRun.findUnique({
     where: { year_month: { year, month } },
@@ -83,13 +83,20 @@ export async function generateOrRefreshDraftPayroll(params: {
 
   const { startDate, endDate } = getMonthDateRange(year, month);
 
-  for (const user of users) {
-    const summary = await computeAttendanceSummary({
-      userId: user.id,
-      startDate,
-      endDate,
-      settings,
-    });
+  const summaries = await Promise.all(
+    users.map((user) =>
+      computeAttendanceSummary({
+        userId: user.id,
+        startDate,
+        endDate,
+        settings,
+      })
+    )
+  );
+
+  for (let idx = 0; idx < users.length; idx++) {
+    const user = users[idx];
+    const summary = summaries[idx];
 
     const salary = user.salaryStructure;
     const baseSalary = salary?.baseSalary ?? 0;

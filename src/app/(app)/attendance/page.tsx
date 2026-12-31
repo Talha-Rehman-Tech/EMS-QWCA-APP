@@ -109,7 +109,7 @@ export default async function MyAttendancePage({
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard
           label="On-Time Rate"
           value={`${summary.onTimeRate}%`}
@@ -141,7 +141,57 @@ export default async function MyAttendancePage({
       </div>
 
       <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Mobile daily cards */}
+        <div className="divide-y divide-slate-100 md:hidden">
+          {allDatesDesc.map((workDate) => {
+            const weekend = isWeekendDate(workDate, weekendDays);
+            const log = logByDate.get(workDate);
+            const dayLabel = DAY_NAMES[getDayOfWeek(workDate)].slice(0, 3);
+            return (
+              <div
+                key={workDate}
+                className={`px-4 py-3 ${weekend ? "bg-slate-50/70" : ""}`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-sm font-medium text-slate-900 tabular-nums">
+                    {workDate}{" "}
+                    <span className="text-xs font-normal text-slate-500">{dayLabel}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {log ? (
+                      <StatusBadge status={log.status} />
+                    ) : weekend ? (
+                      <Badge tone="slate">Weekend</Badge>
+                    ) : workDate === todayLocal ? (
+                      <Badge tone="slate">Pending</Badge>
+                    ) : (
+                      <StatusBadge status="ABSENT" />
+                    )}
+                    {log?.isManuallyEdited ? <Badge tone="indigo">Edited</Badge> : null}
+                    {log?.wasSimulated ? <Badge tone="amber">Sim</Badge> : null}
+                  </div>
+                </div>
+                {log ? (
+                  <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-600 tabular-nums">
+                    <span>In {formatLocalTime(log.checkInUtc, settings.timezone)}</span>
+                    <span>Out {formatLocalTime(log.checkOutUtc, settings.timezone)}</span>
+                    {log.lateMinutes > 0 ? (
+                      <span className="text-amber-700">{log.lateMinutes}m late</span>
+                    ) : null}
+                    {log.overtimeMinutes > 0 ? (
+                      <span className="font-medium text-emerald-700">
+                        +{formatMinutes(log.overtimeMinutes)} OT
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Desktop table */}
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
               <tr>

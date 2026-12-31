@@ -1,6 +1,5 @@
-import { prisma } from "@/lib/prisma";
 import { isAdminOrAbove, requirePageUser } from "@/lib/auth";
-import { getCompanySettings } from "@/lib/settings";
+import { getCompanySettings, getPendingLeavesCount } from "@/lib/settings";
 import { AppShell } from "@/components/AppShell";
 
 export const dynamic = "force-dynamic";
@@ -11,10 +10,10 @@ export default async function AuthenticatedLayout({
   children: React.ReactNode;
 }) {
   const user = await requirePageUser();
-  const settings = await getCompanySettings();
-  const pendingLeavesCount = isAdminOrAbove(user.role)
-    ? await prisma.leaveRequest.count({ where: { status: "PENDING" } })
-    : 0;
+  const [settings, pendingLeavesCount] = await Promise.all([
+    getCompanySettings(),
+    isAdminOrAbove(user.role) ? getPendingLeavesCount() : Promise.resolve(0),
+  ]);
 
   return (
     <AppShell

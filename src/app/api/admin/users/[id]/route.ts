@@ -35,7 +35,6 @@ export async function PATCH(
     return NextResponse.json({ error: "User not found." }, { status: 404 });
   }
 
-  // Protect Super Admin from locking themselves out
   if (target.id === actor.id) {
     if (parsed.data.role && parsed.data.role !== "SUPER_ADMIN") {
       return NextResponse.json(
@@ -98,4 +97,72 @@ export async function PATCH(
   });
 
   return NextResponse.json({ user: updated });
+}
+
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { user: actor, error } = await requireApiUser(["SUPER_ADMIN"]);
+  if (error) return error;
+
+  const { id } = await context.params;
+  const target = await prisma.user.findUnique({
+    where: { id },
+    include: {
+      _count: {
+        select: {
+          attendanceLogs: true,
+          leaveRequests: true,
+          payrollItems: true,
+          reviewsReceived: true,
+        },
+      },
+    },
+  });
+
+  if (!target) {
+    return NextResponse.json({ error: "User not found." }, { status: 404 });
+  }
+
+  if (target.id === actor.id) {
+    return NextResponse.json(
+      { error: "You cannot delete your own account." },
+      { status: 400 }
+    );
+  }
+
+  if (target.role === "SUPER_ADMIN") {
+    const superAdminCount = await prisma.user.count({
+      where: { role: "SUPER_ADMIN" },
+    });
+    if (superAdminCount <= 1) {
+      return NextResponse.json(
+        { error: "Cannot delete the last Super Admin account." },
+        { status: 400 }
+      );
+    }
+  }
+
+  // Cascade deletes sessions, attendanceLogs, leaveRequests, salaryStructure,
+  // payrollItems, and performanceReviews tied to this user (AuditLog stays intact).
+  await prisma.user.delete({ where: { id: target.id } });
+
+  await writeAuditLog({
+    actor,
+    action: "USER_DELETED",
+    entityType: "User",
+    entityId: target.id,
+    oldValue: {
+      employeeCode: target.employeeCode,
+      name: target.name,
+      email: target.email,
+      role: target.role,
+      removedCounts: target._count,
+    },
+    reason: `Permanently removed ${target.name} (${target.email}) and related records.`,
+    ipAddress: extractClientIpFromHeaders(request.headers),
+  });
+
+  return NextResponse.json({ ok: true, deletedId: target.id });
 }

@@ -48,10 +48,12 @@ export async function createSession(userId: string): Promise<void> {
     Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000
   );
 
-  // Best-effort cleanup of expired sessions
-  await prisma.session.deleteMany({
-    where: { expiresAt: { lt: new Date() } },
-  });
+  // Non-blocking best-effort cleanup of expired sessions so login stays snappy
+  void prisma.session
+    .deleteMany({
+      where: { expiresAt: { lt: new Date() } },
+    })
+    .catch(() => {});
 
   await prisma.session.create({
     data: { tokenHash, userId, expiresAt },
@@ -63,7 +65,7 @@ export async function createSession(userId: string): Promise<void> {
     sameSite: "lax",
     path: "/",
     expires: expiresAt,
-    secure: process.env.COOKIE_SECURE === "true",
+    secure: process.env.COOKIE_SECURE === "true" || process.env.VERCEL === "1",
   });
 }
 

@@ -8,14 +8,30 @@ import {
 } from "@/lib/time";
 import { round2 } from "@/lib/format";
 
+const SYNC_THROTTLE_MS = 10 * 60 * 1000; // 10 minutes
+let lastSyncState: { day: string; atMs: number } | null = null;
+
 /**
  * Ensure any past day that has a check-in but no check-out is marked INCOMPLETE
- * instead of auto-filling a check-out timestamp.
+ * instead of auto-filling a check-out timestamp. Throttled to avoid an extra
+ * Postgres UPDATE round trip on every page navigation; pass `force: true` for
+ * authoritative batch runs (e.g. payroll generation).
  */
 export async function syncIncompleteAttendanceLogs(
-  settings: CompanySettings
+  settings: CompanySettings,
+  force = false
 ): Promise<void> {
   const todayLocal = getLocalDateString(new Date(), settings.timezone);
+  const nowMs = Date.now();
+  if (
+    !force &&
+    lastSyncState &&
+    lastSyncState.day === todayLocal &&
+    nowMs - lastSyncState.atMs < SYNC_THROTTLE_MS
+  ) {
+    return;
+  }
+
   await prisma.attendanceLog.updateMany({
     where: {
       workDate: { lt: todayLocal },
@@ -27,6 +43,7 @@ export async function syncIncompleteAttendanceLogs(
       status: "INCOMPLETE",
     },
   });
+  lastSyncState = { day: todayLocal, atMs: nowMs };
 }
 
 export interface AttendanceSummary {
